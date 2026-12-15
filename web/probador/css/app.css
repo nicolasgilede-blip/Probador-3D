@@ -236,7 +236,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--deep);outline:none;bo
   .to-buy{gap:8px}
   .to-buy-name,.to-buy-price{display:block;overflow:hidden;text-overflow:ellipsis}
   .to-buy-price:not(:empty)::before{content:none}
-  .to-cta{font-size:14px;padding:8px 12px}
+  /* Reservar dos líneas para las fuentes anchas del sistema sin invadir el espejo. */
+  .to-buy div{line-height:1.25}
+  .to-buy-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+  .to-cta{font-size:14px;padding:8px 12px;max-width:55vw;white-space:normal;text-align:center;justify-content:center;line-height:1.2}
   .to-brand small{letter-spacing:.05em}
 }
 @media(max-height:520px){
