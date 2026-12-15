@@ -28,7 +28,7 @@ test('El catálogo demo conserva la publicación entre recargas y no ofrece prob
 test('Una tienda vacía explica cómo continuar antes de pedir acceso a la cámara', async t => {
   const page = await newShop(t);
   await page.locator('main').getByRole('link', { name: 'Abrir probador' }).click();
-  await page.locator('#app h1').waitFor();
+  await page.getByRole('heading', { name: /no tiene prendas publicadas/i }).waitFor();
   assert.equal(await page.locator('.to-start').count(), 0);
   assert.match(await page.locator('#app').innerText(), /sin prendas|no tiene prendas/i);
   await page.getByRole('link', { name: /prenda/i }).click();
