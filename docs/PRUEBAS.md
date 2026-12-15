@@ -30,7 +30,7 @@ npm start
 | 1–3 min | P02 | Pulsa **Encender cámara**, permite el acceso y alinea los hombros con la guía. Mantente quieto un segundo. | Tras cargar el modelo aparece la primera prenda sobre el torso. Se ven su nombre, precio y los fps. |
 | 3–4 min | P03 | Pulsa la flecha derecha una vez, dobla los codos y pulsa **Salir**. | Cambia la prenda, las mangas acompañan los brazos y el navegador deja de usar la cámara. |
 | 4–5 min | P04 | Revisa **Inicio** y **Analítica** de la demo. | Con un solo ajuste y un cambio hay una sesión y dos pruebas, una por prenda. |
-| 5–6 min | P05 | Abre `#/registro`, crea `Tienda QA` con plan **Tienda** y WhatsApp vacío. Pulsa **Abrir probador**. | La tienda vacía ofrece **Subir una prenda** sin pedir acceso a la cámara. |
+| 5–6 min | P05 | Abre `#/registro`, escribe `Tienda QA` y elige **Tienda**. Intenta guardar sin número, luego usa `+1 202 555 0147`. Pulsa **Abrir probador**. | Se solicita el teléfono internacional antes de crear la tienda. La tienda vacía ofrece **Subir una prenda** sin pedir acceso a la cámara. |
 | 6–8 min | P06 | Abre **Subir una prenda → Subir una foto**. Elige la camisa, revisa luz, nitidez y fondo, continúa y ajusta la sensibilidad. | El recorte conserva las mangas y elimina el fondo. Pulsa **Se ve bien**. |
 | 8–9 min | P07 | Elige la manga, ajusta los puntos y comprueba las dos vistas previas. Continúa, escribe `Camisa QA` y pulsa **Guardar y publicar**. | La prenda aparece en **Prendas** y sigue publicada al recargar. |
 | 9–10 min | P08 | Abre **Compartir**, descarga el QR y pulsa **Abrir**. | Se descarga un GIF y el enlace abre el probador de la tienda creada. |
@@ -47,7 +47,7 @@ Si no tienes cámara física, marca P02–P04 como pendientes de validación rea
 | A04 | Copia el enlace **Probar** de una prenda, ocúltala y recarga. Abre el enlace guardado. Después vuelve a publicarla. | Desaparece **Probar**. El enlace indica que la prenda o el catálogo ya no está disponible. Al publicar vuelve el acceso. |
 | A05 | Con la demo seleccionada, abre `index.html?origen=qa#/panel/compartir`. Compara el enlace copiado con el QR leído sin abrirlo. | Ambos apuntan a `/probador/#/t/demo` sin parámetros. El código del botón usa `/probador/widget.js`. |
 | A06 | En `#/t/demo/totem`, permite la cámara, alinéate y levanta la mano derecha sobre el hombro un segundo. Bájala. | El indicador circular se completa y avanza una prenda sin tocar la pantalla. |
-| A07 | En la tienda de prueba, deja vacío el enlace de compra. Tras el ajuste, copia el destino de **Pedir por WhatsApp** sin abrirlo. | El destino usa `wa.me` y el mensaje incluye la prenda. Copiarlo no suma pedidos ni envía mensajes. |
+| A07 | En la tienda de prueba, deja vacío el enlace de compra. Tras el ajuste, copia el destino de **Pedir por WhatsApp** sin abrirlo. | El destino usa `wa.me/12025550147` y el mensaje incluye la prenda. Copiarlo no suma pedidos ni envía mensajes. En la demo sin número aparece **Compartir por WhatsApp**. |
 | A08 | Edita el enlace de compra a `http://localhost:8000/probador/`. Guarda, vuelve al espejo, alinéate y pulsa **Ver en la tienda** una vez. | Se abre la página local en otra pestaña y **Pedidos iniciados** sube en uno. El contador mide clics, no ventas. |
 | A09 | Anota los totales de **Analítica**, pulsa **Cargar datos de ejemplo** y después **Borrar datos de ejemplo**. | Aparece el aviso de datos de ejemplo. Al borrarlos se recuperan los totales anteriores. |
 
