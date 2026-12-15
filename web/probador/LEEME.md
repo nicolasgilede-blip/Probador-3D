@@ -1,4 +1,6 @@
-# Atajo Probador · MVP
+# Atajo Probador · Guía del motor
+
+Para instalar y probar la versión actual, consulta el [README](../../README.md), el [recorrido del socio](../../docs/PRUEBAS.md) y la [revisión técnica](../../docs/REVISION.md).
 
 Plataforma por suscripción para que las tiendas de ropa tengan su propio probador virtual. Esta es la **versión demo**: todo corre en el navegador y los datos se guardan en ese navegador (IndexedDB). No hay servidor, cobros ni cuentas reales todavía.
 
@@ -22,20 +24,20 @@ Viene una **tienda demo** (`#/t/demo`) con las 7 prendas de la demo de Novecento
 
 ## Cómo abrirla
 
-La cámara exige HTTPS o `localhost`:
+La cámara requiere HTTPS o `localhost`. Desde la raíz del repositorio ejecuta
 
 ```bash
-python3 -m http.server 8000   # luego http://localhost:8000
+npm start
 ```
 
-En producción se publica como sitio estático (Netlify).
+Abre [el probador local](http://localhost:8000/probador/). El directorio publicable es `web/`.
 
 ## Cómo probar el realismo de la prenda (Módulo A)
 
 1. Crea una tienda en `#/registro` y entra a **Prendas → Subir una prenda**.
 2. Sube la foto de una camisa extendida sobre un fondo liso (sirve también la foto de catálogo con fondo blanco).
 3. En **Puntos**, revisa hombros, ruedo, axilas, codos y puños, y mira la vista previa con brazos abajo y brazos en movimiento.
-4. Guarda y abre el probador (`#/t/<tu-tienda>`) en el celular. Enciende la cámara, párate en la silueta y mueve los brazos: las mangas deben doblarse en el codo, la mano debe verse encima de la camisa al cruzarla y el ruedo debe mecerse al girar.
+4. Guarda y abre el probador (`#/t/<tu-tienda>`) en el mismo navegador y origen. Enciende la cámara, párate en la silueta y mueve los brazos. Las mangas deben doblarse en el codo, la mano debe verse encima de la camisa al cruzarla y el ruedo debe mecerse al girar.
 5. Arriba a la derecha se ven los cuadros por segundo. La meta es 20 o más; si dice "modo liviano", el equipo bajó de 15 y se apagaron las manos por delante y la sombra.
 
 ## Estructura
@@ -54,13 +56,9 @@ En producción se publica como sitio estático (Netlify).
 - `lib/`, `wasm/`, `models/`: MediaPipe vendorizado (funciona sin CDN)
 - `vendor/qrcode.js`: generador de QR (MIT, Kazuhiko Arase)
 
-## Siguientes pasos (plan por módulos)
+## Siguientes pasos
 
-1. Backend real con Supabase: cuentas con correo o Google, datos por tienda (RLS) y almacenamiento de fotos.
-2. Cobro recurrente con Wompi y factura electrónica.
-3. Foto realista con IA (FASHN o Kling vía fal.ai) con consentimiento y borrado a las 24 h.
-4. Modelos 3D desde las fotos (Meshy o Tripo) con visor 360° y AR.
-5. Integraciones Shopify y WooCommerce.
+La prioridad es evaluar el [espejo 4K en vivo y el entrenamiento con Hugging Face](../../docs/ESPEJO-4K.md). El [plan de trabajo](../../README.md#qué-sigue) incluye datos compartidos y una prueba con tienda. Los cobros, la foto generativa, el visor 3D y las integraciones comerciales quedan para evaluar después.
 
 ## Límites conocidos
 
