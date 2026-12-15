@@ -8,7 +8,8 @@ const PREFIX = "probador:" + encodeURIComponent(SCOPE) + ":";
 const VERSION = PREFIX + "app-v1";
 const HEAVY = PREFIX + "pesados-v1";
 const SHELL = ["./", "index.html", "css/app.css", "favicon.svg", "widget.js", "vendor/qrcode.js",
-  "js/app.js", "js/db.js", "js/engine.js", "js/garment.js", "js/filters.js", "js/ambient.js", "js/capture.js", "js/tryon.js"];
+  "js/app.js", "js/db.js", "js/engine.js", "js/garment.js", "js/filters.js", "js/ambient.js", "js/capture.js", "js/tryon.js",
+  "js/vision.js", "js/vision-worker.js"];
 const isMediaPipe = url => url.startsWith("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@") ||
   url.startsWith("https://storage.googleapis.com/mediapipe-models/pose_landmarker/");
 

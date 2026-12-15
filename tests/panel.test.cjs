@@ -5,6 +5,7 @@ const { openApp } = require('./helpers.cjs');
 async function newShop(t) {
   const page = await openApp(t, '#/registro');
   await page.getByLabel('Nombre de la tienda').fill('Tienda QA');
+  await page.getByLabel('WhatsApp de ventas').fill('+1 202 555 0147');
   await page.locator('form button[type=submit]').click();
   await page.getByRole('heading', { name: /Hola, Tienda QA/ }).waitFor();
   return page;
