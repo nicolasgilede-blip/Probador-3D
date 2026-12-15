@@ -34,7 +34,7 @@ const ico = {
 };
 const icon = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ico[n]}</svg>`;
 const logo = (sub = "Probador") => `<a class="logo" href="#/"><i>A</i><span>atajo<br><small>${sub}</small></span></a>`;
-const baseUrl = () => location.href.split("#")[0];
+const baseUrl = () => new URL("./", location.href).href;
 const tryUrl = (slug, extra = "") => `${baseUrl()}#/t/${slug}${extra}`;
 
 /* ---------------- Router ---------------- */
@@ -48,13 +48,12 @@ async function route() {
     if (!p.length) return landing();
     if (p[0] === "planes") return plansPage();
     if (p[0] === "registro") return register(q.get("plan"));
-    if (p[0] === "entrar") return enter();
-    if (p[0] === "t") return tryonPage(p[1], p[2] === "totem", q.get("g"));
-    if (p[0] === "panel") return panel(p.slice(1));
+    if (p[0] === "entrar") return await enter();
+    if (p[0] === "t") return await tryonPage(p[1], p[2] === "totem", q.get("g"));
+    if (p[0] === "panel") return await panel(p.slice(1));
     return landing();
   } catch (e) { console.error(e); app.innerHTML = `<div class="auth"><div class="card"><h2>Algo falló</h2><p>${esc(e.message)}</p><a class="btn" href="#/">Volver</a></div></div>`; }
 }
-addEventListener("hashchange", route);
 
 /* ---------------- Landing ---------------- */
 function siteNav() {
@@ -184,9 +183,18 @@ async function tryonPage(slug, totem, gid) {
   const shop = await db.shopBySlug(slug || "");
   if (!shop) { app.innerHTML = `<div class="auth"><div class="card"><h1 style="font-size:24px">No encontramos esta tienda</h1><p style="margin:12px 0 20px;color:var(--muted)">Revisa el enlace. En la demo, las tiendas existen solo en el navegador donde se crearon.</p><a class="btn" href="#/">Ir al inicio</a></div></div>`; return; }
   const items = await loadItems(shop.id);
-  if (gid) { const i = items.findIndex(it => it.g.id === gid); if (i > 0) items.unshift(...items.splice(i, 1)); }
-  app.innerHTML = `<div class="to-page"></div>`;
   const own = session.shopId === shop.id;
+  const selected = gid ? items.findIndex(it => it.g.id === gid) : 0;
+  if (!items.length || selected < 0) {
+    const title = !items.length ? "Esta tienda aún no tiene prendas publicadas" : "Esta prenda ya no está disponible";
+    const back = own ? '<a class="btn" href="#/panel/prendas">Ver catálogo</a>' : '<a class="btn" href="#/">Ir al inicio</a>';
+    const next = items.length ? `<a class="btn btn-primary" href="#/t/${shop.slug}">Probar otras prendas</a>`
+      : own ? '<a class="btn btn-primary" href="#/panel/prendas/nueva">Subir una prenda</a>' : "";
+    app.innerHTML = `<div class="auth"><div class="card"><h1 style="font-size:24px;margin-bottom:18px">${title}</h1><div class="row">${next}${back}</div></div></div>`;
+    return;
+  }
+  if (selected > 0) items.unshift(...items.splice(selected, 1));
+  app.innerHTML = `<div class="to-page"></div>`;
   db.track(shop.id, "view", { totem, ua: /Mobi/i.test(navigator.userAgent) ? "movil" : "escritorio" });
   cleanup = mountTryon($(".to-page"), { shop, items, totem, exitHref: own ? "#/panel" : (shop.sample ? "#/" : null),
     track: (type, data) => db.track(shop.id, type, data) });
@@ -263,7 +271,7 @@ async function garmentsView(main, shop) {
         <div class="thumb"><canvas width="240" height="240" aria-label="${esc(g.name)}"></canvas></div>
         <div class="body"><b>${esc(g.name)}</b>
           <div class="meta"><span>${g.price ? cop(g.price) : "Sin precio"}</span><span class="badge ${g.published ? "" : "off"}">${g.published ? "Publicada" : "Oculta"}</span></div>
-          <div class="acts"><a class="btn btn-sm" href="#/t/${shop.slug}?g=${g.id}">Probar</a>
+          <div class="acts">${g.published ? `<a class="btn btn-sm" href="#/t/${shop.slug}?g=${g.id}">Probar</a>` : ""}
             <button class="btn btn-sm btn-ghost" data-act="toggle">${g.published ? "Ocultar" : "Publicar"}</button>
             <a class="btn btn-sm btn-ghost" href="#/panel/prendas/editar/${g.id}">Editar</a></div></div></article>`).join("")}
     </div>`);
@@ -383,7 +391,14 @@ async function newGarment(main, shop) {
   main.insertAdjacentHTML("beforeend", `<div class="page-h"><div><h1>Subir una prenda</h1><p>Te guiamos paso a paso. Toma unos 3 minutos.</p></div><a class="btn" href="#/panel/prendas">Cancelar</a></div>
     <div class="wizard"><ol class="stepper">${names.map((n, i) => `<li data-i="${i}">${i + 1}. ${n}</li>`).join("")}</ol><div id="wz"></div></div>`);
   const wz = $("#wz", main);
-  const stopCam = () => { S.stream?.getTracks().forEach(t => t.stop()); S.stream = null; };
+  let revision = 0;
+  const stopCam = () => {
+    revision++; // Invalida permisos y lecturas de archivos aún pendientes.
+    S.stream?.getTracks().forEach(t => t.stop());
+    S.stream = null;
+    const video = $("video", wz);
+    if (video) { video.pause(); video.srcObject = null; }
+  };
   cleanup = stopCam;
   const go = i => { stopCam(); S.step = i; $$(".stepper li", main).forEach((li, k) => { li.className = k < i ? "done" : k === i ? "on" : ""; li.setAttribute("aria-current", k === i ? "step" : "false"); }); [prep, photo, cut, points, details][i](); wz.scrollIntoView({ block: "nearest" }); };
 
@@ -400,7 +415,23 @@ async function newGarment(main, shop) {
     $("#cam", wz).onclick = () => go(1);
     $("#file", wz).onchange = e => e.target.files[0] && fromFile(e.target.files[0]);
   }
-  async function fromFile(f) { const img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); S.raw = loadToCanvas(img); S.tol = null; S.step = 1; go(1); }
+  async function fromFile(f) {
+    stopCam();
+    const request = revision, url = URL.createObjectURL(f);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      if (request !== revision) return;
+      S.raw = loadToCanvas(img);
+      S.tol = null;
+      go(1);
+    } catch {
+      if (request !== revision) return;
+      go(0);
+      toast("No se pudo abrir la imagen. Elige otra foto.");
+    } finally { URL.revokeObjectURL(url); }
+  }
 
   function shirtOutline(x, w, h) {
     x.save(); x.strokeStyle = "#FFB627"; x.lineWidth = Math.max(3, w * 0.008); x.setLineDash([w * 0.025, w * 0.018]);
@@ -418,10 +449,13 @@ async function newGarment(main, shop) {
       <div class="row" style="justify-content:center"><button class="btn btn-primary" id="snap" disabled>Tomar foto</button><label class="btn">Subir una foto<input type="file" accept="image/*" id="file" hidden></label><button class="btn btn-ghost" id="back">Atrás</button></div></section>`;
     $("#back", wz).onclick = () => go(0);
     $("#file", wz).onchange = e => e.target.files[0] && fromFile(e.target.files[0]);
-    const v = $("video", wz), ov = $(".overlay", wz);
+    const v = $("video", wz), ov = $(".overlay", wz), request = revision;
     try {
-      S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+      const next = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+      if (request !== revision) { next.getTracks().forEach(t => t.stop()); return; }
+      S.stream = next;
       v.srcObject = S.stream; await v.play();
+      if (request !== revision) return;
       const r = ov.getBoundingClientRect(); ov.width = r.width * 2; ov.height = r.height * 2; shirtOutline(ov.getContext("2d"), ov.width, ov.height);
       $("#snap", wz).disabled = false;
       $("#snap", wz).onclick = () => {
@@ -432,7 +466,11 @@ async function newGarment(main, shop) {
         c.getContext("2d").drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
         S.raw = c; stopCam(); review();
       };
-    } catch (e) { $("#err", wz).textContent = "No pude abrir la cámara (" + (e.message || e.name) + "). Puedes subir una foto tomada con el celular."; }
+    } catch (e) {
+      if (request !== revision) return;
+      stopCam();
+      $("#err", wz).textContent = "No pude abrir la cámara (" + (e.message || e.name) + "). Puedes subir una foto tomada con el celular.";
+    }
   }
   function review() {
     const q = checkQuality(S.raw), ok = q.every(c => c.ok);
@@ -523,7 +561,7 @@ async function analytics(main, shop) {
   const e30 = last(evs, 30);
   const byG = gs.map(g => {
     const mine = e30.filter(e => e.garmentId === g.id);
-    return { g, tries: mine.filter(e => e.type === "try").length, orders: mine.filter(e => e.type === "whatsapp" || e.type === "buy").length, photos: mine.filter(e => e.type === "photo").length };
+    return { g, tries: stat(mine, "try") + stat(mine, "fit"), orders: mine.filter(e => e.type === "whatsapp" || e.type === "buy").length, photos: stat(mine, "photo") };
   }).sort((a, b) => b.tries - a.tries);
   const maxT = Math.max(1, ...byG.map(r => r.tries));
   const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 13 + i); return d; });
@@ -533,7 +571,7 @@ async function analytics(main, shop) {
   const fps = e30.filter(e => e.type === "perf").map(e => e.fps), avgFps = fps.length ? Math.round(fps.reduce((a, b) => a + b, 0) / fps.length) : null;
   const mobile = e30.filter(e => e.type === "view" && e.ua === "movil").length, views = stat(e30, "view");
   main.insertAdjacentHTML("beforeend", `<div class="page-h"><div><h1>Analítica</h1><p>Últimos 30 días.</p></div>
-      <div class="row">${hasSample ? `<button class="btn btn-sm" id="clr">Borrar datos de ejemplo</button>` : `<button class="btn btn-sm" id="smp">Cargar datos de ejemplo</button>`}</div></div>
+      <div class="row">${hasSample ? `<button class="btn btn-sm" id="clr">Borrar datos de ejemplo</button>` : gs.length ? `<button class="btn btn-sm" id="smp">Cargar datos de ejemplo</button>` : '<a class="btn btn-sm" href="#/panel/prendas/nueva">Subir la primera prenda</a>'}</div></div>
     ${hasSample ? `<p class="notice">Estás viendo <b>datos de ejemplo</b> generados para la demostración, mezclados con el uso real de este navegador.</p>` : ""}
     <div class="kpis">
       <div class="kpi"><span>Sesiones</span><b>${starts}</b><small>${views} visitas al enlace</small></div>
@@ -592,5 +630,16 @@ async function planView(main, shop) {
 }
 
 /* ---------------- Arranque ---------------- */
-await ensureSample();
-route();
+try {
+  await ensureSample();
+  addEventListener("hashchange", route);
+  await route();
+} catch {
+  app.innerHTML = `<div class="auth"><div class="card" role="alert">
+    <h1 style="font-size:24px">No pudimos abrir el almacenamiento local</h1>
+    <p style="margin:16px 0">Esta demo guarda el catálogo en tu navegador. Permite los datos del sitio o abre el probador en una pestaña propia.</p>
+    <button class="btn" id="retry">Reintentar</button>
+    <a class="btn btn-primary" href="${esc(location.href)}" rel="noopener" target="_blank">Abrir en otra pestaña</a>
+  </div></div>`;
+  $("#retry").onclick = () => location.reload();
+}

@@ -121,7 +121,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
     const box = $(".to-buy"); if (!locked || !current) { box.hidden = true; return; }
     box.hidden = false;
     $(".to-buy-name").textContent = current.g.name;
-    $(".to-buy-price").textContent = current.g.price ? " · " + cop(current.g.price) : "";
+    $(".to-buy-price").textContent = current.g.price ? cop(current.g.price) : "";
     const cta = $(".to-cta");
     if (current.g.link) { cta.href = current.g.link; cta.textContent = "Ver en la tienda"; }
     else {
@@ -188,7 +188,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
       const prog = alignStart ? Math.min(1, (now - alignStart) / 700) : 0;
       drawGuide(ctx, ok, prog);
       status(ok ? "¡Quieto! Te estoy midiendo…" : msg, ok);
-      if (prog >= 1 || (isImage && ok)) { locked = true; lostAt = 0; track("fit"); updateBuy(); }
+      if (prog >= 1 || (isImage && ok)) { locked = true; lostAt = 0; track("fit", { garmentId: current.g.id }); updateBuy(); }
     }
     if (locked) {
       if (body) {
@@ -235,43 +235,84 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
       if (p >= 1) { const i = items.indexOf(current); select(items[(i + 1) % items.length]); gesture.start = 0; gesture.cool = now + 1500; }
     } else gesture.start = 0;
   }
-  async function ready() {
-    $(".to-splash").hidden = true;
-    if (!landmarker) landmarker = await getLandmarker(status);
-    status("Ubícate dentro de la silueta");
-    track("start", { mode: isImage ? "foto" : "camara" });
+  const startButton = $(".to-start");
+  let revision = 0, fileUrl = null;
+  function stopSource() {
+    // Un permiso puede llegar incluso después de salir o de elegir otro archivo.
+    revision++;
+    source = null;
+    stream?.getTracks().forEach(track => track.stop());
+    stream = null;
+    video.pause();
+    video.srcObject = null;
+    if (fileUrl) {
+      if (video.hasAttribute("src")) { video.removeAttribute("src"); video.load(); }
+      URL.revokeObjectURL(fileUrl);
+      fileUrl = null;
+    }
   }
-  async function startCamera() {
+  async function startSource(file) {
+    if (stopped || (!file && startButton.disabled)) return;
+    stopSource();
+    const request = revision;
+    startButton.disabled = true;
     $(".to-err").textContent = "";
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
-      video.srcObject = stream; await video.play();
-      srcW = video.videoWidth; srcH = video.videoHeight; source = video; isImage = false; await ready();
+      if (file) fileUrl = URL.createObjectURL(file);
+      if (file && !file.type.startsWith("video")) {
+        const img = new Image();
+        img.src = fileUrl;
+        await img.decode();
+        if (request !== revision) return;
+        srcW = img.naturalWidth; srcH = img.naturalHeight; source = img; isImage = true;
+      } else {
+        if (file) {
+          video.src = fileUrl;
+          video.loop = true;
+        } else {
+          const next = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+          if (request !== revision) { next.getTracks().forEach(track => track.stop()); return; }
+          stream = next;
+          video.srcObject = stream;
+        }
+        await video.play();
+        if (request !== revision) return;
+        srcW = video.videoWidth; srcH = video.videoHeight; source = video; isImage = false;
+      }
+      locked = false; alignStart = 0;
+      $(".to-splash").hidden = true;
+      if (!landmarker) landmarker = await getLandmarker(status);
+      if (request !== revision) return;
+      status("Ubícate dentro de la silueta");
+      track("start", { mode: isImage ? "foto" : "camara" });
     } catch (e) {
+      if (request !== revision) return;
+      const modelFailed = !!source;
+      stopSource();
+      startButton.disabled = false;
       $(".to-splash").hidden = false;
-      $(".to-err").textContent = location.protocol === "file:" ? "El navegador bloquea la cámara al abrir el archivo directo. Ábrelo desde un servidor o desde la web." :
+      $(".to-err").textContent = modelFailed ? "No cargó el modelo de visión. Vuelve a intentarlo." :
+        file ? "No se pudo abrir el archivo. Elige otra foto o video." :
+        location.protocol === "file:" ? "El navegador bloquea la cámara al abrir el archivo directo. Ábrelo desde un servidor o desde la web." :
         "No pude abrir la cámara (" + (e.message || e.name) + "). Revisa el permiso de cámara o prueba con una foto.";
     }
   }
-  async function useFile(f) {
-    const url = URL.createObjectURL(f);
-    if (f.type.startsWith("video")) { video.srcObject = null; video.src = url; video.loop = true; await video.play(); srcW = video.videoWidth; srcH = video.videoHeight; source = video; isImage = false; }
-    else { const img = new Image(); img.src = url; await img.decode(); srcW = img.naturalWidth; srcH = img.naturalHeight; source = img; isImage = true; }
-    locked = false; alignStart = 0; await ready();
-  }
   root.addEventListener("click", e => {
     const act = e.target.closest("[data-act]")?.dataset.act;
-    if (act === "start") startCamera();
+    if (act === "start") startSource();
     if (act === "shot") cv.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `probador-${shop.slug}-${Date.now()}.png`; a.click(); track("photo", { garmentId: current?.g.id }); });
   });
-  $('[data-act="file"]').onchange = e => e.target.files[0] && useFile(e.target.files[0]).catch(err => { $(".to-splash").hidden = false; $(".to-err").textContent = String(err); });
+  $('[data-act="file"]').onchange = e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (file) startSource(file);
+  };
   const onKey = e => { const i = items.indexOf(current);
     if (e.key === "ArrowRight") select(items[(i + 1) % items.length]);
     if (e.key === "ArrowLeft") select(items[(i - 1 + items.length) % items.length]); };
   addEventListener("keydown", onKey);
   getLandmarker(status).then(l => { landmarker = l; if (!source) status(""); }).catch(e => { $(".to-err").textContent = "No cargó el modelo: " + e.message; });
   raf = requestAnimationFrame(frame);
-  if (!items.length) status("Esta tienda aún no tiene prendas publicadas.");
 
-  return () => { stopped = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("keydown", onKey); stream?.getTracks().forEach(t => t.stop()); video.pause(); };
+  return () => { stopped = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("keydown", onKey); stopSource(); };
 }
