@@ -9,7 +9,7 @@ const VERSION = PREFIX + "app-v1";
 const HEAVY = PREFIX + "pesados-v1";
 const SHELL = ["./", "index.html", "css/app.css", "favicon.svg", "widget.js", "vendor/qrcode.js",
   "js/app.js", "js/db.js", "js/engine.js", "js/garment.js", "js/filters.js", "js/ambient.js", "js/capture.js", "js/tryon.js",
-  "js/vision.js", "js/vision-worker.js"];
+  "js/vision.js", "js/vision-worker.js", "js/diagnostics.js"];
 const isMediaPipe = url => url.startsWith("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@") ||
   url.startsWith("https://storage.googleapis.com/mediapipe-models/pose_landmarker/");
 
@@ -31,6 +31,7 @@ self.addEventListener("fetch", e => {
   const cdn = isMediaPipe(req.url);
   if (!cdn && !req.url.startsWith(SCOPE)) return;
   const path = new URL(req.url).pathname;
+  if (path === new URL("revision.json", SCOPE).pathname) return;
   if (cdn || /\/(wasm|models|lib)\/|\.(wasm|task)$/.test(path)) {
     e.respondWith(caches.open(HEAVY).then(async c => {
       const hit = await c.match(req, { ignoreSearch: true });

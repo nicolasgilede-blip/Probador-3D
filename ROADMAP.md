@@ -1,17 +1,17 @@
 # Hoja de ruta · Probador-3D (Atajo Probador)
 
-> Estado al 16 de diciembre de 2026. Base revisada: `main` en `3cda94c` y el [PR 2](https://github.com/nicolasgilede-blip/Probador-3D/pull/2) en `756bc78` (abierto, sin integrar).
+> Actualización del 16 de diciembre de 2026. Los PR 1, 2 y 3 se integraron en `main` y [las 50 pruebas pasaron en Ubuntu](https://github.com/nicolasgilede-blip/Probador-3D/actions/runs/49924067664) sobre `7e1d84d78461e6acaded58eda01e64841a4221a2`. El diagnóstico está en revisión.
 > Este documento se actualiza al cerrar cada fase: cambia la puntuación de la rúbrica y enlaza la evidencia (SHA + reporte).
 
 ## Resumen
 
-La demo funciona de punta a punta **en un solo navegador**: la tienda carga una prenda, ajusta mangas y la publica; el comprador la prueba con cámara o foto, cambia de prenda y abre WhatsApp o un enlace de compra. El espejo es **2D** (pose de MediaPipe + malla deformable dibujada en WebGL2), no 3D.
+La demo funciona de punta a punta **en un solo navegador**: la tienda carga una prenda, ajusta mangas y la publica; el comprador la prueba con cámara o foto, cambia de prenda y abre WhatsApp o un enlace de compra. El espejo es **2D**. Usa pose de MediaPipe y un lienzo 2D. Las prendas fotografiadas se deforman con WebGL2 cuando está disponible.
 
 Lo que impide un piloto real, en orden:
 
-1. **El catálogo vive en IndexedDB.** El QR de una tienda nueva abre un catálogo vacío en el celular del cliente. Hay una migración de Supabase en el PR 2, pero la app no está conectada.
-2. **No hay ninguna medición en hardware real.** Todos los fps y tiempos vienen de emulación sin GPU. No sabemos si el espejo es usable en un iPhone, un Android de gama media o el puesto de vitrina.
-3. **El trabajo hecho no está integrado.** Los PR 1 y 2 siguen abiertos; `main` todavía tiene los «XXX» de precio, la visión en el hilo principal y la prueba inestable.
+1. **El catálogo vive en IndexedDB.** El teléfono del cliente no encuentra una tienda creada en otro equipo. La migración de Supabase ya está en el repositorio y falta conectar la aplicación.
+2. **No hay ninguna medición en hardware real.** Las mediciones disponibles son de laboratorio. No sabemos si el espejo es usable en un iPhone, un Android de gama media o el puesto de vitrina.
+3. **Falta exigir las pruebas antes de integrar.** La suite ya corre en GitHub Actions. El propietario debe configurar el control obligatorio en `main`.
 
 La recomendación es **no entrenar modelos ni perseguir 4K hasta tener catálogo compartido y una línea base medida en equipos reales**.
 
@@ -27,7 +27,7 @@ La recomendación es **no entrenar modelos ni perseguir 4K hasta tener catálogo
 | Flujo comprador: cámara o foto, cambio de prenda, WhatsApp / enlace | Funciona en local | Foto pública de MediaPipe: prenda visible en 3,5 s; mangas terminan en las muñecas |
 | Compartir: enlace, QR, widget `widget.js`, modo tótem | Funciona en local | Widget probado en página ajena; en el PR 2 también entre dos orígenes |
 | Modo sin CDN / sin conexión | Funciona | MediaPipe vendorizado en `lib/`, `wasm/`, `models/`; `sw.js` con caché propia |
-| Pruebas automatizadas | 27 en `main` (26 pasan en Linux); **50/50 en el PR 2** | Ejecutado de nuevo hoy en Linux + Chrome sobre `756bc78`: 50 aprobadas. CI en GitHub Actions también verde |
+| Pruebas automatizadas | **50/50 en `main`** | El socio repitió la suite en Linux con Chrome sobre `756bc78`. El conjunto integrado también pasó en `7e1d84d` |
 | Privacidad | Bien planteada | Video procesado en el navegador; `AGENTS.md` prohíbe subir fotos, teléfonos o pesos |
 
 ### 1.2 Qué está a medias
@@ -35,10 +35,10 @@ La recomendación es **no entrenar modelos ni perseguir 4K hasta tener catálogo
 | Área | Qué falta | Dónde está |
 | --- | --- | --- |
 | Catálogo compartido | Auth, Storage de recortes, recepción de eventos en servidor, conectar panel y espejo | Migración SQL + pruebas PGlite en el PR 2; app sigue en IndexedDB |
-| Visión fuera de la interfaz | Integrar y **medir en equipo real** | Web Worker + un cuadro a la vez + `requestVideoFrameCallback` en el PR 2 |
-| CI | Integrar el workflow y hacerlo obligatorio en `main` | `.github/workflows/pruebas.yml` en el PR 2 |
+| Visión fuera de la interfaz | **Medir en equipo real** | Web Worker + un cuadro a la vez + `requestVideoFrameCallback` en el PR 2 |
+| CI | Exigir la ejecución satisfactoria en `main` | `.github/workflows/pruebas.yml` en el PR 2 |
 | Precios y planes | Definir precios o mantener «por definir» | PR 2 quita los «XXX» |
-| Diagnóstico de cámara | Vista con resolución real, tamaño de lienzo y cuadros nuevos/s | Propuesto en `docs/ESPEJO-4K.md`, no implementado |
+| Diagnóstico de cámara | Vista con resolución real, tamaño de lienzo y cuadros nuevos/s | [Vista y protocolo en revisión](docs/DIAGNOSTICO.md) |
 | Despliegue | Vista previa HTTPS (necesaria para cámara en celular) | `netlify.toml` listo; nada desplegado |
 
 ### 1.3 Cuellos de botella técnicos
@@ -46,12 +46,12 @@ La recomendación es **no entrenar modelos ni perseguir 4K hasta tener catálogo
 | # | Cuello de botella | Por qué importa | Severidad |
 | --- | --- | --- | --- |
 | C1 | **Datos locales** (IndexedDB por navegador) | El QR, el widget en otro dominio y la analítica no sirven para una tienda real | Bloquea piloto |
-| C2 | **Sin línea base en dispositivos** | Cualquier decisión de rendimiento o de modelo se toma a ciegas. El contador de fps actual mide dibujo, no cuadros de cámara | Bloquea piloto |
+| C2 | **Sin línea base en dispositivos** | Cualquier decisión de rendimiento o de modelo se toma a ciegas. El contador del espejo mide resultados procesados. El diagnóstico separa los cuadros de entrada | Bloquea piloto |
 | C3 | **Carga del hilo principal** | 9,9 s de tareas largas en 8 s de uso en `main` (la mayor, 2,5 s al preparar el modelo). Resuelto en el PR 2 en teoría; falta medirlo | Alta |
 | C4 | **Oclusión de manos por tono de piel** (`ambient.js`, Cr/Cb de la cara) | Frágil con poca luz, tonos de piel variados, guantes, mangas largas o fondos color piel. Es lo que más se nota cuando falla | Media-alta |
 | C5 | **Modelo de prenda 2D** (torso 6×8 + mangas en dos tramos, solo partes de arriba) | No informa talla ni caída real. Correcto para una demo; hay que comunicarlo bien («probador virtual», no «3D») | Media (expectativas) |
 | C6 | **Carga de prendas manual** (foto + puntos por prenda, máx. 1100 px) | Escalar a 30-100 prendas por tienda cuesta tiempo del comercio | Media |
-| C7 | **Proceso** | Desarrollo llega por PR de un colaborador; no hay protección de rama ni responsable de integrar. PR 1 y 2 abiertos | Media |
+| C7 | **Proceso** | Camilo integra. Falta que el administrador exija pruebas antes de fusionar en `main` | Media |
 
 ### 1.4 Decisiones ya tomadas
 
@@ -78,7 +78,7 @@ La recomendación es **no entrenar modelos ni perseguir 4K hasta tener catálogo
 
 ## 2. Qué priorizar y qué no
 
-**Ahora (antes del piloto):** integrar lo que ya existe, conectar el catálogo compartido, medir en dispositivos reales, publicar una vista previa HTTPS.
+**Ahora (antes del piloto):** proteger `main`, publicar una vista previa HTTPS, medir en dispositivos reales y conectar el catálogo compartido.
 
 **Después (con datos del piloto):** segmentación de manos/brazos con un modelo ya entrenado (MediaPipe Image Segmenter, *selfie multiclass*), recorte automático de prendas, integraciones con tiendas en línea.
 
@@ -181,7 +181,7 @@ Una fase está **cerrada** cuando todos sus entregables obligatorios están en n
 | Dimensión | 1 · Demo | 2 · Listo para piloto | 3 · Listo para vender | Hoy |
 | --- | --- | --- | --- | --- |
 | Funcionalidad | Flujo completo en un navegador | Catálogo compartido entre dispositivos, QR y widget funcionan | Varias tiendas en producción, carga de prendas rápida | **1** |
-| Calidad y pruebas | Pruebas locales | CI obligatorio, suite verde, sin pruebas inestables | Pruebas de extremo a extremo contra el backend y en dispositivos | **1** (2 al integrar el PR 2) |
+| Calidad y pruebas | Pruebas locales | CI obligatorio, suite verde, sin pruebas inestables | Pruebas de extremo a extremo contra el backend y en dispositivos | **1** (falta exigir el control en `main`) |
 | Rendimiento | Medido en emulación | Línea base medida en 3 equipos reales y metas cumplidas | Monitoreo de rendimiento en uso real | **1** |
 | Calidad visual | Prenda sigue hombros y brazos en foto | Oclusión y mangas aceptables en movimientos normales en equipo real | ≥ 9/10 secuencias sin fallos visibles | **1** |
 | Datos y seguridad | Local, sin datos personales | RLS probada, cabeceras de seguridad, widget restringido, HTTPS | Política de privacidad, borrado de datos, respaldo | **1** (cabeceras y RLS en el PR 2) |
@@ -192,9 +192,9 @@ Una fase está **cerrada** cuando todos sus entregables obligatorios están en n
 
 | Fase | Estado | Entregables (nivel) | Evidencia |
 | --- | --- | --- | --- |
-| 0 · Base estable | En curso | PR 1 y 2: 1 · CI: 1 · Responsable: 2 (Camilo) · Diagnóstico: 0 | [PR 1](https://github.com/nicolasgilede-blip/Probador-3D/pull/1), [PR 2](https://github.com/nicolasgilede-blip/Probador-3D/pull/2) (CI verde, 50/50) |
+| 0 · Base estable | En curso | PR 1 y 2 en nivel 2 · CI en nivel 1 hasta exigirlo · Responsable en nivel 2 (Camilo) · Diagnóstico en nivel 1 | [CI de main](https://github.com/nicolasgilede-blip/Probador-3D/actions/runs/49924067664) · [Diagnóstico](docs/DIAGNOSTICO.md) |
 | 1 · Línea base en dispositivos | Sin empezar | — | — |
-| 2 · Catálogo compartido | En curso | Migración + pruebas RLS: 1 · resto: 0 | `supabase/migrations/` en el PR 2 |
+| 2 · Catálogo compartido | En curso | Migración y pruebas locales en nivel 2 · Proyecto remoto y conexión en nivel 0 | [Migración](supabase/migrations/202612150001_catalog.sql) y [pruebas locales](tests/catalog.test.cjs) |
 | 3 · Piloto | Sin empezar | — | — |
 | 4 · Calidad visual | Sin empezar | — | — |
 | 5 · Vitrina 4K | Planificada | Plan escrito | [`docs/ESPEJO-4K.md`](docs/ESPEJO-4K.md) |
@@ -205,7 +205,7 @@ Una fase está **cerrada** cuando todos sus entregables obligatorios están en n
 
 | # | Tarea | Responsable | Listo cuando |
 | --- | --- | --- | --- |
-| 1 | Revisar e integrar PR 1 y PR 2 | Camilo | `main` con CI verde |
+| 1 | Revisar e integrar PR 1 y PR 2 | Camilo | Completado en `7e1d84d`, incluido el PR 3, con CI verde |
 | 2 | Activar protección de rama en `main` (check «Ubuntu · Node 22 · Chrome» obligatorio) | Nico (dueño del repo) | Un PR sin check verde no se puede integrar |
 | 3 | Responder D1, D2, D4 y D6 | Nico | Respuestas anotadas en este documento |
 | 4 | Vista de diagnóstico `?diag=1` | Desarrollo | Integrada con prueba automatizada |

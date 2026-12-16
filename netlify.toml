@@ -1,6 +1,11 @@
 [build]
   publish = "web"
-  command = ""
+  command = "node scripts/revision.cjs"
+
+[[headers]]
+  for = "/probador/revision.json"
+  [headers.values]
+    Cache-Control = "no-store"
 
 # El probador se puede insertar desde tiendas HTTPS y en el entorno local de pruebas.
 # La cámara requiere delegación de la tienda y autorización de la persona.

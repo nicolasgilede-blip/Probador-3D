@@ -10,6 +10,7 @@ Thumbs.db
 .vscode/
 .idea/
 .netlify/
+/web/probador/revision.json
 coverage/
 playwright-report/
 test-results/

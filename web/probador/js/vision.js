@@ -95,6 +95,8 @@ export async function openVision(signal, status) {
         return await send(worker, { bitmap, time }, signal);
       } catch { await useMainThread(); }
     }
-    return { result: detector.detectForVideo(source, time) };
+    const started = performance.now();
+    const result = detector.detectForVideo(source, time);
+    return { result, inferenceMs: performance.now() - started, engine: "main" };
   };
 }
