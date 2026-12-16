@@ -280,3 +280,30 @@ input:focus,select:focus,textarea:focus{border-color:var(--deep);outline:none;bo
   .to-card canvas,.to-totem .to-card canvas{width:54px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* La instrumentación solo se monta con diag=1. Abrirla no cambia los píxeles del lienzo. */
+.to-revision{color:var(--mist);font-size:12px;font-variant-numeric:tabular-nums}
+.to-diag{position:absolute;inset:max(68px,calc(env(safe-area-inset-top) + 58px)) auto auto 12px;
+  max-width:calc(100% - 24px);max-height:calc(100% - 86px - env(safe-area-inset-top));
+  overflow:auto;overscroll-behavior:contain;z-index:2;border:1px solid #B9D8E04D;border-radius:18px;
+  color:var(--sand);background:#081e25f7;box-shadow:0 6px 20px #050f1326;font-size:13px}
+.to-diag[open]{width:310px;background:#081E25}
+.to:has(.to-diag[open]) .to-meta{visibility:hidden}
+.to-diag[open] summary{position:sticky;top:0;background:#081E25}
+.to-diag summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;
+  padding:8px 14px;font-weight:600;list-style:none}
+.to-diag summary::-webkit-details-marker{display:none}
+.to-diag summary::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--orange)}
+.to-diag summary::after{content:"";margin-left:auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  width:6px;height:6px;transform:translateY(-2px) rotate(45deg)}
+.to-diag[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.to-diag>div{padding:0 14px 14px}
+.to-diag h2{color:var(--amber);font:600 13px/1.5 var(--body)}
+.to-diag dl{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:5px 10px;
+  padding:10px 0;margin:10px 0 12px;border-block:1px solid #b9d8e030}
+.to-diag dt{color:var(--mist)}
+.to-diag dd{margin:0;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
+.to-diag dd:last-child{font:12px/1.4 monospace;user-select:all}
+.to-diag .to-btn{width:100%;justify-content:center;background:var(--orange);color:var(--ink);font-weight:700}
+.to-diag .to-btn:hover{background:var(--amber)}
+.to-diag :focus-visible{outline:2px solid var(--mist);outline-offset:-3px}

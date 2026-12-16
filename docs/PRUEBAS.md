@@ -22,6 +22,8 @@ npm start
 
 **Privacidad.** Usa una tienda ficticia y una imagen local de una camisa extendida sin personas. No subas datos personales, fotos ni vídeos de personas al repositorio, a incidencias o a servicios externos. Para el espejo usa solo tu cámara en directo, sin grabar.
 
+Para evaluar el rendimiento, registrar primero el SHA y seguir el [protocolo del diagnóstico](DIAGNOSTICO.md). Las cifras obtenidas con cámara simulada se etiquetan por separado.
+
 ## Recorrido manual de 10 minutos
 
 | Tiempo | ID | Acción | Resultado esperado |

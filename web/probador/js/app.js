@@ -49,7 +49,8 @@ async function route() {
     if (p[0] === "planes") return plansPage();
     if (p[0] === "registro") return register(q.get("plan"));
     if (p[0] === "entrar") return await enter();
-    if (p[0] === "t") return await tryonPage(p[1], p[2] === "totem", q.get("g"));
+    if (p[0] === "t") return await tryonPage(p[1], p[2] === "totem", q.get("g"),
+      (q.get("diag") ?? new URLSearchParams(location.search).get("diag")) === "1");
     if (p[0] === "panel") return await panel(p.slice(1));
     return landing();
   } catch (e) { console.error(e); app.innerHTML = `<div class="auth"><div class="card"><h2>Algo falló</h2><p>${esc(e.message)}</p><a class="btn" href="#/">Volver</a></div></div>`; }
@@ -197,7 +198,7 @@ async function loadItems(shopId, onlyPublished = true) {
   const gs = (await db.garments(shopId)).filter(g => !onlyPublished || g.published);
   return Promise.all(gs.map(async g => ({ g, img: g.source === "photo" && g.cutout ? await blobToImage(g.cutout) : null })));
 }
-async function tryonPage(slug, totem, gid) {
+async function tryonPage(slug, totem, gid, diagnostics) {
   const shop = await db.shopBySlug(slug || "");
   if (!shop) { app.innerHTML = `<div class="auth"><div class="card"><h1 style="font-size:24px">No encontramos esta tienda</h1><p style="margin:12px 0 20px;color:var(--muted)">Revisa el enlace. En la demo, las tiendas existen solo en el navegador donde se crearon.</p><a class="btn" href="#/">Ir al inicio</a></div></div>`; return; }
   const items = await loadItems(shop.id);
@@ -214,7 +215,7 @@ async function tryonPage(slug, totem, gid) {
   if (selected > 0) items.unshift(...items.splice(selected, 1));
   app.innerHTML = `<div class="to-page"></div>`;
   db.track(shop.id, "view", { totem, ua: /Mobi/i.test(navigator.userAgent) ? "movil" : "escritorio" });
-  cleanup = mountTryon($(".to-page"), { shop, items, totem, exitHref: own ? "#/panel" : (shop.sample ? "#/" : null),
+  cleanup = mountTryon($(".to-page"), { shop, items, totem, diagnostics, exitHref: own ? "#/panel" : (shop.sample ? "#/" : null),
     track: (type, data) => db.track(shop.id, type, data) });
 }
 

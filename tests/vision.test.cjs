@@ -45,6 +45,47 @@ const waitForPaints = page => page.evaluate(async () => {
   for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
 });
 
+for (const engine of ['worker', 'main']) {
+  test(`La inferencia en ${engine} mide solo detectForVideo en cada cuadro`, async t => {
+    const page = await openApp(t, '#/');
+    // Un reloj por contexto distingue el tiempo del detector del tiempo de transferencia.
+    await page.context().route('**/lib/vision_bundle.mjs', route => route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+        let now = 0;
+        performance.now = () => now;
+        export const FilesetResolver = { forVisionTasks: () => ({}) };
+        export const PoseLandmarker = { createFromOptions() {
+          now += 500;
+          return {
+            detectForVideo(source, time) {
+              now += time === 100 ? 7.5 : 11.25;
+              return { landmarks: [], worldLandmarks: [] };
+            },
+            close() {}
+          };
+        } };
+      `,
+    }));
+    const samples = await page.evaluate(async engine => {
+      if (engine === 'main') window.Worker = undefined;
+      const { openVision } = await import('./js/vision.js');
+      const vision = new AbortController();
+      try {
+        const detect = await openVision(vision.signal, () => {});
+        const canvas = document.createElement('canvas'), samples = [];
+        for (const time of [100, 200]) {
+          const frame = await detect(canvas, time);
+          frame.bitmap?.close();
+          samples.push([frame.engine, frame.inferenceMs]);
+        }
+        return samples;
+      } finally { vision.abort(); }
+    }, engine);
+    assert.deepEqual(samples, [[engine, 7.5], [engine, 11.25]]);
+  });
+}
+
 test('Foto sin Worker se analiza una vez y se recompone al cambiar la prenda y el tamaño', async t => {
   const page = await fallbackPage(t);
   await photo(page);

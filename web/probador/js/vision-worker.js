@@ -9,9 +9,12 @@ self.onmessage = async ({ data: { model, bitmap, time } }) => {
       self.postMessage({ ready: true });
       return;
     }
-    const { landmarks, worldLandmarks } = detector.detectForVideo(bitmap, time);
+    const started = performance.now();
+    const result = detector.detectForVideo(bitmap, time);
+    const inferenceMs = performance.now() - started;
+    const { landmarks, worldLandmarks } = result;
     // Devolver la misma imagen evita dibujar una postura sobre un cuadro posterior.
-    self.postMessage({ bitmap, result: { landmarks, worldLandmarks } }, [bitmap]);
+    self.postMessage({ bitmap, result: { landmarks, worldLandmarks }, inferenceMs, engine: "worker" }, [bitmap]);
   } catch (error) {
     bitmap?.close();
     self.postMessage({ error: String(error) });

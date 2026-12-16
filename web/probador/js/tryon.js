@@ -5,12 +5,13 @@ import { PointFilter, OneEuro } from "./filters.js";
 import { Ambient, HandOcclusion } from "./ambient.js";
 import { cop } from "./db.js";
 
+import { createDiagnostics } from "./diagnostics.js";
 import { openVision } from "./vision.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /* items: [{ g, img }] — g es la prenda guardada, img la foto sin fondo (si es fotografiada). */
-export function mountTryon(root, { shop, items, totem = false, track = () => {}, exitHref }) {
+export function mountTryon(root, { shop, items, totem = false, diagnostics = false, track = () => {}, exitHref }) {
   root.innerHTML = `
   <div class="to ${totem ? "to-totem" : ""}">
     <canvas class="to-view" aria-label="Vista del probador"></canvas>
@@ -44,6 +45,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
   </div>`;
   const $ = s => root.querySelector(s);
   const cv = $(".to-view"), ctx = cv.getContext("2d"), video = $(".to-cam");
+  const diagnostic = diagnostics ? createDiagnostics(root, cv, video) : null;
   const statusEl = $(".to-status"), metaEl = $(".to-meta");
   let current = items[0], source = null, srcW = 0, srcH = 0, isImage = false;
   let photoPose = null, vision = null, cancelFrame = null;
@@ -96,6 +98,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
     const w = Math.max(1, Math.floor(r.width * d)), h = Math.max(1, Math.floor(r.height * d));
     if (cv.width === w && cv.height === h) return;
     cv.width = w; cv.height = h;
+    diagnostic?.refresh();
     smooth = null; rig?.reset();
     if (photoPose) drawFrame(source, photoPose);
   }
@@ -124,12 +127,13 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
       const stamp = isImage ? 0 : video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime;
       if (isImage || (video.readyState >= 2 && stamp !== previous)) {
         previous = stamp;
-        const { bitmap, result } = await detect(source, performance.now());
+        const { bitmap, result, inferenceMs, engine } = await detect(source, performance.now());
         try {
           if (request !== revision) return;
           if (isImage) photoPose = result;
           else { srcW = bitmap?.width || video.videoWidth; srcH = bitmap?.height || video.videoHeight; }
-          drawFrame(bitmap || source, result);
+          const fitted = drawFrame(bitmap || source, result);
+          diagnostic?.observe(fitted, inferenceMs, engine);
         } finally { bitmap?.close(); }
         if (isImage) {
           // Bastan las coordenadas normalizadas para redibujar la foto.
@@ -193,7 +197,8 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
         gestureCheck(body, now);
       } else { if (!lostAt) lostAt = now; if (now - lostAt > 1500) { locked = false; alignStart = 0; updateBuy(); } }
     }
-    if (isImage) { metaEl.textContent = "Foto"; return; }
+    const fitted = locked && !!body;
+    if (isImage) { metaEl.textContent = "Foto"; return fitted; }
     stats.frames++; if (now - stats.last > 1000) { stats.fps = stats.frames * 1000 / (now - stats.last); stats.frames = 0; stats.last = now; if (locked && !perfSent && stats.fps) { perfSent = true; track("perf", { fps: Math.round(stats.fps) }); }
       // A5: si bajan de 15 cuadros por segundo dos segundos seguidos, se apagan los efectos más caros
       if (locked && !isImage) {
@@ -204,6 +209,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
       }
     }
     metaEl.textContent = `${stats.fps.toFixed(0)} fps${fx.occlusion ? "" : " · modo liviano"}`;
+    return fitted;
   }
   function drawPhoto(body, now, input) {
     const it = current;
@@ -234,6 +240,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
   function stopSource() {
     // Un permiso puede llegar incluso después de salir o de elegir otro archivo.
     revision++;
+    diagnostic?.stop();
     cancelFrame?.();
     cancelFrame = null;
     vision?.abort();
@@ -255,7 +262,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
   async function startSource(file) {
     if (stopped || (!file && startButton.disabled)) return;
     stopSource();
-    const request = revision;
+    const request = revision, started = performance.now();
     startButton.disabled = true;
     $(".to-err").textContent = "";
     try {
@@ -281,6 +288,9 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
         srcW = video.videoWidth; srcH = video.videoHeight; source = video; isImage = false;
       }
       locked = false; alignStart = 0;
+      stats.frames = stats.fps = 0;
+      metaEl.textContent = "";
+      diagnostic?.begin(started, source, stream);
       $(".to-splash").hidden = true;
       drawFrame(source);
       vision = new AbortController();
@@ -317,5 +327,5 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
     if (e.key === "ArrowLeft") select(items[(i - 1 + items.length) % items.length]); };
   addEventListener("keydown", onKey);
 
-  return () => { stopped = true; ro.disconnect(); removeEventListener("keydown", onKey); stopSource(); };
+  return () => { stopped = true; ro.disconnect(); removeEventListener("keydown", onKey); stopSource(); diagnostic?.destroy(); };
 }

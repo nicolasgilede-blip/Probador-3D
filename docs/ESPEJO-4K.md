@@ -54,4 +54,4 @@ Copiar una fila por revisión y equipo. No incluir identificadores de personas n
 3. Utilizar solo material autorizado expresamente para entrenamiento. La autorización de usar el espejo no cubre entrenar con imágenes de clientes. Mantener las imágenes, videos y pesos experimentales fuera de este repositorio público.
 4. Versionar en Git el código de entrenamiento, las configuraciones, las métricas agregadas y las instrucciones de reproducción. Mantener la versión de referencia para poder volver atrás.
 
-**Siguiente entrega de desarrollo**. Añadir una vista de diagnóstico que muestre resolución de captura, tamaño del lienzo y cuadros nuevos por segundo. El socio podrá completar la primera fila sin instalar herramientas de aprendizaje automático.
+**Siguiente medición.** Usar el [diagnóstico del espejo](DIAGNOSTICO.md) para completar una fila por equipo y revisión. Probar primero modelos de segmentación existentes con las mismas secuencias. Conservar el entrenamiento en Hugging Face como objetivo si la comparación lo justifica. La tasa de entrada y la duración de la inferencia por sí solas no acreditan salida UHD ni retardo de extremo a extremo.

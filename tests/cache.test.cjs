@@ -112,3 +112,10 @@ test("no intercepta rutas de otra app ni binarios externos ajenos a MediaPipe", 
   assert.equal(app.get("../otra/js/app.js"), undefined);
   assert.equal(app.get("https://otra.test/motor.wasm"), undefined);
 });
+
+test("el diagnóstico funciona sin red y nunca reutiliza una revisión antigua", async () => {
+  const app = worker();
+  await app.lifecycle("install");
+  assert.equal(await (await app.get("js/diagnostics.js")).text(), scope + "js/diagnostics.js");
+  assert.equal(app.get("revision.json"), undefined);
+});
