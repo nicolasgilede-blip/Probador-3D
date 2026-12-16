@@ -1,5 +1,7 @@
 # Revisión de entrega · 14 de diciembre de 2026
 
+Este documento conserva la revisión inicial. Para el estado posterior al reporte del socio, consulta el [seguimiento del 15 de diciembre](SEGUIMIENTO-QA.md).
+
 **Dictamen.** La base permite pruebas locales del flujo de catálogo y espejo. Los primeros casos que necesitan un dispositivo físico son la alineación de hombros, el cruce de manos sobre la tela y el cambio de prenda por gesto. Las tiendas creadas localmente todavía no se comparten entre dispositivos.
 
 ## Qué se recuperó

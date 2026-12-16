@@ -6,6 +6,8 @@ Demo de probador virtual para tiendas de ropa. El comercio carga una prenda, aju
 
 [Pruebas de 10 minutos](docs/PRUEBAS.md) · [Revisión técnica](docs/REVISION.md) · [Trabajo de los agentes](AGENTS.md) · [Reportar un fallo](https://github.com/nicolasgilede-blip/Probador-3D/issues/new/choose)
 
+**Entrega para QA del 15 de diciembre.** Consulta el [seguimiento del informe del socio](docs/SEGUIMIENTO-QA.md). GitHub Actions ejecuta las pruebas de Chrome y PostgreSQL en Ubuntu en cada PR a `main` y al actualizar esa rama. El catálogo compartido tiene una primera migración de prueba. El panel y el espejo siguen usando almacenamiento local.
+
 ## Abrir la demo
 
 Instala Git y Node.js 22 o superior con npm. Desde una terminal en una carpeta para proyectos, ejecuta una sola vez los dos primeros comandos. El servidor funciona sin instalar paquetes, cuentas ni claves.
@@ -28,7 +30,7 @@ Deja la terminal abierta. Abre [el catálogo con siete prendas](http://localhost
 
 **Para dos equipos.** Cada navegador crea su propia tienda demo. Una tienda nueva, sus fotos de prendas y sus eventos quedan en IndexedDB del mismo perfil, dirección y puerto. El QR lleva a una dirección y no transporta el catálogo. En el celular, `localhost` apunta al celular. Para usar la cámara fuera del equipo local se necesita una vista previa HTTPS de la revisión que se va a probar. La configuración estática está en `netlify.toml` y publica `web/` con la app en `/probador/`. Este repositorio no activa un despliegue.
 
-**Alcance comercial.** Las cuentas, los pagos y los planes son de demostración. La tienda demo no tiene número de WhatsApp configurado. Un pedido iniciado equivale a un clic, no acredita una venta. El video se procesa en el navegador. La aplicación puede consultar servicios externos para obtener fuentes y archivos de visión. Consulta [origen y dependencias](THIRD_PARTY.md).
+**Alcance comercial.** Los planes son de demostración y los precios están por definir. El registro pide WhatsApp en formato internacional. Para pruebas usa `+1 202 555 0147` y evita enviar mensajes. La tienda demo permite compartir sin registrar un pedido. En una tienda con destino de compra, un pedido iniciado equivale a un clic. El video se procesa en el navegador. La aplicación puede consultar servicios externos para obtener fuentes y archivos de visión. Consulta [origen y dependencias](THIRD_PARTY.md).
 
 ## Probar una entrega
 

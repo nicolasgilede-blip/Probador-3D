@@ -2,12 +2,15 @@
   "name": "probador-3d",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node scripts/server.cjs",
     "test": "node --test --test-concurrency=1 tests/*.test.cjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "playwright-core": "1.62.1"
   }
 }

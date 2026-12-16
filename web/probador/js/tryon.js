@@ -5,55 +5,7 @@ import { PointFilter, OneEuro } from "./filters.js";
 import { Ambient, HandOcclusion } from "./ambient.js";
 import { cop } from "./db.js";
 
-let landmarkerP = null;
-/* Modelo de pose: primero desde el almacenamiento de Google (rápido y en caché en muchos equipos),
-   y si falla o tarda, desde esta misma web. Se muestra el avance de la descarga. */
-const MODEL_CDN = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-const WASM_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"; // misma versión que lib/vision_bundle.mjs
-const SIZES = { wasm: 9.0e6, model: 5.6e6 }; // tamaño ya descomprimido, para el porcentaje
-async function download(url, expect, onBytes, timeoutMs = 0) {
-  const ctl = new AbortController(); let timer = timeoutMs ? setTimeout(() => ctl.abort(), timeoutMs) : 0;
-  const r = await fetch(url, { signal: ctl.signal });
-  if (!r.ok || !r.body) throw new Error("HTTP " + r.status);
-  const reader = r.body.getReader(), parts = []; let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read(); if (done) break;
-    parts.push(value); got += value.length; onBytes(Math.min(got, expect));
-    if (timer && got > 0) { clearTimeout(timer); timer = 0; } // ya está llegando: no cortar
-  }
-  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
-}
-function getLandmarker(onStatus) {
-  if (landmarkerP) return landmarkerP;
-  landmarkerP = (async () => {
-    const base = new URL("../", import.meta.url).href;
-    const prog = { wasm: 0, model: 0 }, total = SIZES.wasm + SIZES.model;
-    const show = () => onStatus?.(`Descargando el probador: ${Math.round((prog.wasm + prog.model) / total * 100)} % (solo la primera vez)`);
-    show();
-    const { PoseLandmarker, FilesetResolver } = await import("../lib/vision_bundle.mjs");
-    // El motor (wasm) se baja con avance; el cargador de MediaPipe lo vuelve a pedir y sale de la caché
-    let wasmBase = WASM_CDN;
-    const wasmP = download(WASM_CDN + "/vision_wasm_internal.wasm", SIZES.wasm, n => { prog.wasm = n; show(); }, 8000)
-      .catch(() => { wasmBase = base + "wasm"; prog.wasm = 0; return download(wasmBase + "/vision_wasm_internal.wasm", SIZES.wasm, n => { prog.wasm = n; show(); }).catch(() => null); });
-    const modelP = download(MODEL_CDN, SIZES.model, n => { prog.model = n; show(); }, 8000)
-      .catch(() => { prog.model = 0; return download(base + "models/pose_landmarker_lite.task", SIZES.model, n => { prog.model = n; show(); }); });
-    const [, model] = await Promise.all([wasmP, modelP]);
-    onStatus?.("Preparando el modelo de visión…");
-    let fileset = await FilesetResolver.forVisionTasks(wasmBase);
-    const build = (fs, d) => PoseLandmarker.createFromOptions(fs, opts(d));
-    const opts = d => ({ baseOptions: { modelAssetBuffer: model, delegate: d }, runningMode: "VIDEO", numPoses: 1,
-      minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
-    try { return await build(fileset, "GPU"); }
-    catch (e) {
-      console.warn("GPU no disponible o falló el motor de la CDN, reintento", e);
-      if (wasmBase !== base + "wasm") { try { return await build(fileset, "CPU"); } catch { fileset = await FilesetResolver.forVisionTasks(base + "wasm"); } }
-      return build(fileset, "CPU");
-    }
-  })();
-  landmarkerP.catch(() => { landmarkerP = null; });
-  return landmarkerP;
-}
+import { openVision } from "./vision.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -93,12 +45,13 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
   const $ = s => root.querySelector(s);
   const cv = $(".to-view"), ctx = cv.getContext("2d"), video = $(".to-cam");
   const statusEl = $(".to-status"), metaEl = $(".to-meta");
-  let current = items[0], landmarker = null, source = null, srcW = 0, srcH = 0, isImage = false;
+  let current = items[0], source = null, srcW = 0, srcH = 0, isImage = false;
+  let photoPose = null, vision = null, cancelFrame = null;
   let perfSent = false, filters = {}, yawF = new OneEuro({ minCutoff: .8, beta: .3 }), rig = null, rigFor = null, lastT = 0, lowFps = 0;
   const ambient = new Ambient(), hands = new HandOcclusion();
   const fx = { occlusion: true, shadow: true, light: true };
-  let smooth = null, locked = false, alignStart = 0, lostAt = 0, lastSeen = 0, raf = 0, stopped = false, stream = null;
-  const gesture = { start: 0, cool: 0 }, stats = { frames: 0, fps: 0, last: performance.now(), detMs: 0 };
+  let smooth = null, locked = false, alignStart = 0, lostAt = 0, lastSeen = 0, stopped = false, stream = null;
+  const gesture = { start: 0, cool: 0 }, stats = { frames: 0, fps: 0, last: performance.now() };
   const status = (t, ok) => { statusEl.textContent = t; statusEl.classList.toggle("ok", !!ok); };
 
   // Riel
@@ -116,6 +69,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
     it.el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     track("try", { garmentId: it.g.id });
     updateBuy();
+    if (photoPose) drawFrame(source, photoPose);
   }
   function updateBuy() {
     const box = $(".to-buy"); if (!locked || !current) { box.hidden = true; return; }
@@ -125,33 +79,72 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
     const cta = $(".to-cta");
     if (current.g.link) { cta.href = current.g.link; cta.textContent = "Ver en la tienda"; }
     else {
-      const msg = `Hola ${shop.name}, me probé "${current.g.name}"${current.g.price ? " (" + cop(current.g.price) + ")" : ""} en el probador virtual y me interesa. ¿Qué tallas tienen disponibles?`;
-      cta.href = `https://wa.me/${(shop.whatsapp || "").replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`;
-      cta.textContent = "Pedir por WhatsApp";
+      const item = `"${current.g.name}"${current.g.price ? " (" + cop(current.g.price) + ")" : ""}`;
+      const msg = destination ? `Hola ${shop.name}, me probé ${item} en el probador virtual y me interesa. ¿Qué tallas tienen disponibles?`
+        : `Me probé ${item} en el probador virtual de ${shop.name}.`;
+      cta.href = `https://wa.me/${destination}?text=${encodeURIComponent(msg)}`;
+      cta.textContent = destination ? "Pedir por WhatsApp" : "Compartir por WhatsApp";
     }
   }
-  $(".to-cta").onclick = () => track(current.g.link ? "buy" : "whatsapp", { garmentId: current.g.id });
+  const destination = /^[1-9]\d{7,14}$/.test(shop.whatsapp) ? shop.whatsapp : "";
+  $(".to-cta").onclick = () => track(current.g.link ? "buy" : destination ? "whatsapp" : "share", { garmentId: current.g.id });
 
   // Resolución del lienzo: en celular se parte de 1,5x y baja sola si faltan cuadros por segundo
   let dprCap = matchMedia("(pointer: coarse)").matches ? 1.5 : 2;
-  function resize() { const d = Math.min(devicePixelRatio || 1, dprCap); const r = root.getBoundingClientRect(); cv.width = Math.max(1, r.width * d); cv.height = Math.max(1, r.height * d); }
-  const ro = new ResizeObserver(resize); ro.observe(root); resize();
+  function resize() {
+    const d = Math.min(devicePixelRatio || 1, dprCap), r = cv.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(r.width * d)), h = Math.max(1, Math.floor(r.height * d));
+    if (cv.width === w && cv.height === h) return;
+    cv.width = w; cv.height = h;
+    smooth = null; rig?.reset();
+    if (photoPose) drawFrame(source, photoPose);
+  }
+  const ro = new ResizeObserver(resize); ro.observe(cv); resize();
 
   const mapPt = l => { const W = cv.width, H = cv.height, s = Math.max(W / srcW, H / srcH), dx = (W - srcW * s) / 2, dy = (H - srcH * s) / 2;
     return { x: W - (dx + l.x * srcW * s), y: dy + l.y * srcH * s, z: (l.z || 0) * srcW * s, v: l.visibility ?? 1 }; };
 
-  function frame() {
-    if (stopped) return;
-    raf = requestAnimationFrame(frame);
-    if (!source) return;
-    if (!isImage && source.readyState < 2) return;
+  // Con un solo cuadro en vuelo, si la inferencia se retrasa tomamos el
+  // siguiente cuadro disponible y nunca acumulamos imágenes pendientes.
+  function nextVideoFrame() {
+    return new Promise(resolve => {
+      if (video.requestVideoFrameCallback) {
+        const id = video.requestVideoFrameCallback(() => resolve());
+        cancelFrame = () => { video.cancelVideoFrameCallback(id); resolve(); };
+      } else {
+        const id = requestAnimationFrame(() => resolve());
+        cancelFrame = () => { cancelAnimationFrame(id); resolve(); };
+      }
+    });
+  }
+  async function processFrames(request, detect) {
+    let previous;
+    while (request === revision) {
+      // El primer cuadro puede estar ya presentado cuando el modelo está listo.
+      const stamp = isImage ? 0 : video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime;
+      if (isImage || (video.readyState >= 2 && stamp !== previous)) {
+        previous = stamp;
+        const { bitmap, result } = await detect(source, performance.now());
+        try {
+          if (request !== revision) return;
+          if (isImage) photoPose = result;
+          else { srcW = bitmap?.width || video.videoWidth; srcH = bitmap?.height || video.videoHeight; }
+          drawFrame(bitmap || source, result);
+        } finally { bitmap?.close(); }
+        if (isImage) {
+          // Bastan las coordenadas normalizadas para redibujar la foto.
+          vision.abort();
+          return;
+        }
+      }
+      await nextVideoFrame();
+    }
+  }
+  function drawFrame(input, res) {
     const W = cv.width, H = cv.height, s = Math.max(W / srcW, H / srcH);
-    ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(source, (W - srcW * s) / 2, (H - srcH * s) / 2, srcW * s, srcH * s); ctx.restore();
-    if (!landmarker) return; // la cámara ya se ve mientras termina de bajar el modelo
+    ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(input, (W - srcW * s) / 2, (H - srcH * s) / 2, srcW * s, srcH * s); ctx.restore();
+    if (!res) return; // Se puede ver la cámara mientras se prepara el modelo.
     const frameInfo = { W, H, s, dx: (W - srcW * s) / 2, dy: (H - srcH * s) / 2, srcW, srcH };
-    const t0 = performance.now(); let res;
-    try { res = landmarker.detectForVideo(source, t0); } catch { return; }
-    stats.detMs = stats.detMs * .9 + (performance.now() - t0) * .1;
     const lm = res.landmarks && res.landmarks[0], now = performance.now();
     let body = null;
     if (lm) {
@@ -186,20 +179,21 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
       if (isImage && body) ok = true;
       if (ok) { if (!alignStart) alignStart = now; } else alignStart = 0;
       const prog = alignStart ? Math.min(1, (now - alignStart) / 700) : 0;
-      drawGuide(ctx, ok, prog);
+      if (!isImage || !ok) drawGuide(ctx, ok, prog);
       status(ok ? "¡Quieto! Te estoy midiendo…" : msg, ok);
       if (prog >= 1 || (isImage && ok)) { locked = true; lostAt = 0; track("fit", { garmentId: current.g.id }); updateBuy(); }
     }
     if (locked) {
       if (body) {
         lostAt = 0;
-        if (current.g.source === "photo" && current.img) drawPhoto(body, now);
+        if (current.g.source === "photo" && current.img) drawPhoto(body, now, input);
         else drawGarment(ctx, body, current.g);
-        if (fx.occlusion) hands.draw(ctx, source, body, frameInfo, current, current.g.source === "photo" ? rig?.lastFrame : null);
+        if (fx.occlusion) hands.draw(ctx, input, body, frameInfo, current, current.g.source === "photo" ? rig?.lastFrame : null);
         status(current.g.name, true);
         gestureCheck(body, now);
       } else { if (!lostAt) lostAt = now; if (now - lostAt > 1500) { locked = false; alignStart = 0; updateBuy(); } }
     }
+    if (isImage) { metaEl.textContent = "Foto"; return; }
     stats.frames++; if (now - stats.last > 1000) { stats.fps = stats.frames * 1000 / (now - stats.last); stats.frames = 0; stats.last = now; if (locked && !perfSent && stats.fps) { perfSent = true; track("perf", { fps: Math.round(stats.fps) }); }
       // A5: si bajan de 15 cuadros por segundo dos segundos seguidos, se apagan los efectos más caros
       if (locked && !isImage) {
@@ -211,7 +205,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
     }
     metaEl.textContent = `${stats.fps.toFixed(0)} fps${fx.occlusion ? "" : " · modo liviano"}`;
   }
-  function drawPhoto(body, now) {
+  function drawPhoto(body, now, input) {
     const it = current;
     if (rigFor !== it) {
       const prep = prepareGarment(it.img, it.g.anchors);
@@ -220,7 +214,7 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
     rig.dynamic = !isImage;
     const dt = lastT ? Math.min(.1, (now - lastT) / 1000) : 0; lastT = now;
     const frame = rig.update(body, dt); rig.lastFrame = frame;
-    const look = { edge: .9, shadow: fx.shadow ? .3 : 0, tint: fx.light ? ambient.sample(source, body, frame, mapBack) : [1, 1, 1] };
+    const look = { edge: .9, shadow: fx.shadow ? .3 : 0, tint: fx.light ? ambient.sample(input, body, frame, mapBack) : [1, 1, 1] };
     renderPhoto(ctx, rig.prep, frame, look);
   }
   // pantalla (espejo) -> coordenadas de la fuente, para medir la luz del video
@@ -240,6 +234,13 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
   function stopSource() {
     // Un permiso puede llegar incluso después de salir o de elegir otro archivo.
     revision++;
+    cancelFrame?.();
+    cancelFrame = null;
+    vision?.abort();
+    vision = null;
+    photoPose = null;
+    smooth = null;
+    yawF.reset(); rig?.reset();
     source = null;
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
@@ -281,10 +282,14 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
       }
       locked = false; alignStart = 0;
       $(".to-splash").hidden = true;
-      if (!landmarker) landmarker = await getLandmarker(status);
+      drawFrame(source);
+      vision = new AbortController();
+      const detect = await openVision(vision.signal, status);
       if (request !== revision) return;
       status("Ubícate dentro de la silueta");
       track("start", { mode: isImage ? "foto" : "camara" });
+      stats.last = performance.now();
+      await processFrames(request, detect);
     } catch (e) {
       if (request !== revision) return;
       const modelFailed = !!source;
@@ -311,8 +316,6 @@ export function mountTryon(root, { shop, items, totem = false, track = () => {},
     if (e.key === "ArrowRight") select(items[(i + 1) % items.length]);
     if (e.key === "ArrowLeft") select(items[(i - 1 + items.length) % items.length]); };
   addEventListener("keydown", onKey);
-  getLandmarker(status).then(l => { landmarker = l; if (!source) status(""); }).catch(e => { $(".to-err").textContent = "No cargó el modelo: " + e.message; });
-  raf = requestAnimationFrame(frame);
 
-  return () => { stopped = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("keydown", onKey); stopSource(); };
+  return () => { stopped = true; ro.disconnect(); removeEventListener("keydown", onKey); stopSource(); };
 }

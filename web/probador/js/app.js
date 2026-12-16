@@ -73,8 +73,8 @@ function landing() {
         <p class="kicker">Probador virtual para tiendas de ropa</p>
         <h1>Que tus clientes se vean con tu ropa antes de comprar.</h1>
         <p class="lead">Sube tus prendas con el celular y comparte un enlace. Tus clientes se paran frente a la cámara y se ven con la prenda puesta, en vivo. Sin apps, sin registro y sin que el video salga de su teléfono.</p>
-        <div class="ctas"><a class="btn btn-primary" href="#/registro">Crear mi tienda gratis</a><a class="btn" href="#/t/demo">Probar la demo</a></div>
-        <p class="hint" style="margin-top:14px;color:var(--muted);font-size:14px">14 días gratis · planes desde XXX al mes</p>
+        <div class="ctas"><a class="btn btn-primary" href="#/registro">Crear mi tienda</a><a class="btn" href="#/t/demo">Probar la demo</a></div>
+        <p class="hint" style="margin-top:14px;color:var(--muted);font-size:14px">Demo sin cobros · Precios por definir</p>
       </div>
       <div class="hero-art" aria-hidden="true">
         <canvas width="400" height="400" id="heroCv"></canvas>
@@ -103,30 +103,46 @@ function landing() {
 }
 
 function plansGrid(cta = true) {
-  const f = (p, items, who, tag) => `<article class="plan ${tag ? "featured" : ""}">${tag ? `<span class="tag">${tag}</span>` : ""}
-    <h3>${p.name}</h3><p class="who">${who}</p>
-    <p class="price">${p.id === "cadena" ? '<small>desde </small>' : ""}XXX <small>al mes</small></p>
-    <ul>${items.map(i => `<li>${i}</li>`).join("")}</ul>
-    ${cta ? `<a class="btn ${tag ? "btn-primary" : ""}" href="#/registro?plan=${p.id}">${p.id === "cadena" ? "Hablar con Atajo" : "Empezar 14 días gratis"}</a>` : ""}</article>`;
-  return `<div class="plans">
-    ${f(PLANS.vitrina, ["Hasta 30 prendas", "Espejo en vivo con la cámara", "Enlace propio y código QR", "Captura guiada desde el celular", "100 fotos realistas con IA al mes", "Botón Pedir por WhatsApp", "Analítica básica"], "Para la tienda que vende por Instagram y WhatsApp.")}
-    ${f(PLANS.tienda, ["Todo lo de Vitrina y hasta 150 prendas", "Botón Pruébatelo en tu web (Shopify, WooCommerce)", "Modo tótem para tu vitrina", "600 fotos realistas con IA al mes", "20 modelos 3D al mes (visor 360° y AR)", "Analítica completa y reporte mensual", "Hasta 3 usuarios"], "Para la tienda con local o página web.", "El más elegido")}
-    ${f(PLANS.cadena, ["Todo lo de Tienda en varias sedes", "Analítica por sede", "2.000 fotos con IA y 80 modelos 3D al mes", "Integración con VTEX", "Probador con tu marca y dominio", "Soporte prioritario"], "Para marcas con varias sedes o e-commerce grande.")}
-  </div>`;
+  return `<div class="plans">${Object.values(PLANS).map(p => `<article class="plan">
+    <h3>${p.name}</h3>
+    <p class="capacity">Hasta ${p.garments} prendas</p>
+    <ul>
+      <li>Captura guiada y espejo en vivo</li>
+      <li>Enlace y código QR</li>
+      <li>Pedidos por WhatsApp</li>
+      <li>Analítica del probador</li>
+      ${p.widget ? "<li>Botón para tu página web</li>" : ""}
+      ${p.totem ? "<li>Modo tótem para vitrina</li>" : ""}
+    </ul>
+    ${cta ? `<a class="btn" href="#/registro?plan=${p.id}">Probar ${p.name}</a>` : ""}
+  </article>`).join("")}</div>`;
 }
 
 function plansPage() {
   app.innerHTML = `${siteNav()}<main class="section">
     <p class="kicker">Planes y precios</p><h1 style="font-size:clamp(28px,4vw,44px);margin-bottom:12px">Un probador para cada tipo de tienda</h1>
-    <p style="color:var(--muted);max-width:640px;margin-bottom:36px">Precios por definir. 14 días gratis en Vitrina y Tienda. Pago anual con 2 meses de regalo.</p>
+    <p style="color:var(--muted);max-width:640px;margin-bottom:36px">Demo sin cobros · Precios por definir. Elige un plan para probar sus funciones en este navegador.</p>
     ${plansGrid()}
     <div class="grid2" style="margin-top:36px">
-      <div class="panel"><h2>Extras</h2><p>100 fotos con IA adicionales por XXX · 10 modelos 3D por XXX.</p><p>Puesta en marcha con Atajo (fotos y carga de las primeras 30 prendas, configuración del tótem y capacitación): XXX.</p></div>
-      <div class="panel"><h2>Para tener claro</h2><p>El espejo en vivo muestra estilo, color y estampado; no reemplaza la tabla de tallas. Las fotos con IA solo se generan con autorización del cliente y se borran a las 24 horas.</p></div>
+      <div class="panel"><h2>Catálogo local</h2><p>Las prendas y los eventos se guardan en este navegador. El QR abre el enlace, pero el catálogo aún no se sincroniza entre equipos.</p></div>
+      <div class="panel"><h2>Espejo en vivo</h2><p>El espejo 2D muestra el estilo, el color y el estampado. Consulta la tabla de tallas para elegir la medida.</p></div>
     </div></main>${footer()}`;
 }
 
 /* ---------------- Registro y entrada ---------------- */
+function salesPhone(label, phone = "") {
+  return `<div class="field"><label for="wa">${label}</label>
+    <input id="wa" type="tel" inputmode="tel" required maxlength="30" aria-describedby="waHelp"
+      value="${phone ? "+" + esc(phone) : ""}" placeholder="+57 300 000 0000">
+    <span class="hint" id="waHelp">Incluye el signo + y el código de país. Los pedidos se dirigirán a este número. Para pruebas usa +1 202 555 0147.</span></div>`;
+}
+function readSalesPhone(field) {
+  const number = field.value.trim().replace(/[ ()-]/g, "");
+  const valid = /^\+[1-9]\d{7,14}$/.test(number);
+  field.setCustomValidity(valid ? "" : "Escribe +, el código de país y el número. Usa entre 8 y 15 dígitos en total.");
+  if (!valid) { field.reportValidity(); return null; }
+  return number.slice(1);
+}
 function register(plan) {
   plan = PLANS[plan] ? plan : "tienda";
   app.innerHTML = `<div class="auth"><div class="card">
@@ -137,7 +153,7 @@ function register(plan) {
       <div class="field"><label for="name">Nombre de la tienda</label><input id="name" type="text" required maxlength="60" autocomplete="organization" placeholder="Ej.: Novecento"></div>
       <div class="field"><label for="slug">Tu enlace</label><input id="slug" type="text" required maxlength="40" pattern="[a-z0-9\\-]+" inputmode="url"><span class="hint" id="slugHint"></span></div>
       <div class="field"><label for="city">Ciudad</label><input id="city" type="text" maxlength="40" placeholder="Pereira"></div>
-      <div class="field"><label for="wa">WhatsApp de ventas</label><input id="wa" type="tel" inputmode="tel" maxlength="20" placeholder="311 000 0000"><span class="hint">Aquí llegan los pedidos del botón "Pedir por WhatsApp".</span></div>
+      ${salesPhone("WhatsApp de ventas")}
       <fieldset class="field" style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:6px">Plan</legend>
         <div class="pills">${Object.values(PLANS).map(p => `<label class="pill"><input type="radio" name="plan" value="${p.id}" ${p.id === plan ? "checked" : ""}>${p.name}</label>`).join("")}</div>
         <span class="hint">No se cobra nada en esta demo. El cobro automático (Wompi) llega en la siguiente versión.</span></fieldset>
@@ -145,6 +161,7 @@ function register(plan) {
       <p style="font-size:14px;color:var(--muted)">¿Ya tienes una? <a href="#/entrar">Entrar</a></p>
     </form></div></div>`;
   const name = $("#name"), slug = $("#slug"), hint = $("#slugHint");
+  $("#wa").oninput = e => e.target.setCustomValidity("");
   let touched = false;
   const showHint = () => { hint.textContent = "Tu probador quedará en: …#/t/" + (slug.value || "tu-tienda"); };
   name.oninput = () => { if (!touched) slug.value = slugify(name.value); showHint(); };
@@ -152,11 +169,12 @@ function register(plan) {
   showHint();
   $("#f").onsubmit = async e => {
     e.preventDefault();
+    const whatsapp = readSalesPhone($("#wa"));
+    if (!whatsapp) return;
     const s = slugify(slug.value);
     if (await db.shopBySlug(s)) { hint.textContent = "Ese enlace ya está en uso en este navegador. Prueba otro."; slug.focus(); return; }
-    const shop = { id: uid(), slug: s, name: name.value.trim(), city: $("#city").value.trim(), whatsapp: $("#wa").value.replace(/\D/g, ""),
+    const shop = { id: uid(), slug: s, name: name.value.trim(), city: $("#city").value.trim(), whatsapp,
       plan: new FormData(e.target).get("plan"), created: Date.now(), accent: "#F08A12" };
-    if (shop.whatsapp && shop.whatsapp.length === 10) shop.whatsapp = "57" + shop.whatsapp;
     await db.saveShop(shop); session.shopId = shop.id;
     toast("Tienda creada. Ahora sube tu primera prenda.");
     location.hash = "#/panel";
@@ -533,7 +551,10 @@ async function share(main, shop) {
   const url = tryUrl(shop.slug), totem = tryUrl(shop.slug, "/totem");
   const plan = PLANS[shop.plan];
   const snippet = `<script src="${baseUrl()}widget.js" data-tienda="${shop.slug}" async></script>`;
-  main.insertAdjacentHTML("beforeend", `<div class="page-h"><div><h1>Compartir tu probador</h1><p>Ponlo donde ya están tus clientes.</p></div></div>
+  main.insertAdjacentHTML("beforeend", `<div class="page-h"><div><h1>Compartir tu probador</h1><p>Esta versión abre tu catálogo local en el mismo navegador y perfil. El QR no transfiere los datos a otro dispositivo.</p></div></div>
+    ${shop.sample ? '<p class="notice">La demo permite compartir una prenda por WhatsApp sin dirigir un pedido a un vendedor.</p>' :
+      `<form id="contact" class="panel form">${salesPhone("WhatsApp de ventas", shop.whatsapp)}
+      <div><button class="btn btn-sm" type="submit">Guardar WhatsApp</button></div></form>`}
     <div class="grid2">
       <section class="panel"><h2>Enlace para Instagram y WhatsApp</h2><p style="color:var(--muted)">Pégalo en tu bio, en estados y en respuestas rápidas.</p>
         <div class="copyline"><input type="text" readonly value="${esc(url)}" aria-label="Enlace del probador"><button class="btn btn-dark" data-copy="${esc(url)}">Copiar</button></div>
@@ -548,6 +569,20 @@ async function share(main, shop) {
         <div class="copyline"><input type="text" readonly value="${esc(totem)}" aria-label="Enlace del modo tótem"><button class="btn btn-dark" data-copy="${esc(totem)}" ${plan.totem ? "" : "disabled"}>Copiar</button></div>
         <div class="row"><a class="btn btn-sm" href="${totem}" ${plan.totem ? "" : 'aria-disabled="true"'}>Abrir modo tótem</a></div></section>
     </div>`);
+  const contact = $("#contact", main);
+  if (contact) {
+    const field = $("#wa", contact);
+    field.oninput = () => field.setCustomValidity("");
+    contact.onsubmit = async e => {
+      e.preventDefault();
+      const whatsapp = readSalesPhone(field);
+      if (!whatsapp) return;
+      shop.whatsapp = whatsapp;
+      await db.saveShop(shop);
+      field.value = "+" + whatsapp;
+      toast("WhatsApp de ventas actualizado");
+    };
+  }
   $$("[data-copy]", main).forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copiado"); } catch { toast("No se pudo copiar; selecciónalo a mano"); }
     if (!shop.shared) { shop.shared = true; db.saveShop(shop); }
@@ -616,16 +651,15 @@ function sampleEvents(shopId, gs) {
 /* ---------------- Plan ---------------- */
 async function planView(main, shop) {
   const gs = await db.garments(shop.id), plan = PLANS[shop.plan];
-  const meter = (label, used, max, soon) => `<div class="bar"><span>${label}${soon ? ' <span class="soon">Próximamente</span>' : ""}</span><div class="track"><div class="fill ${used / max > .85 ? "alt" : ""}" style="width:${max ? Math.min(100, used / max * 100) : 0}%"></div></div><b>${used} / ${max || "—"}</b></div>`;
-  main.insertAdjacentHTML("beforeend", `<div class="page-h"><div><h1>Tu plan: ${plan.name}</h1><p>XXX al mes · prueba gratis de 14 días.</p></div></div>
-    <section class="panel"><h2>Uso de este mes</h2><div class="bars">
-      ${meter("Prendas", gs.length, plan.garments)}
-      ${meter("Fotos con IA", 0, plan.aiPhotos, true)}
-      ${meter("Modelos 3D", 0, plan.models3d, true)}</div></section>
+  const used = gs.length / plan.garments;
+  main.insertAdjacentHTML("beforeend", `<div class="page-h"><div><h1>Tu plan · ${plan.name}</h1><p>Demo sin cobros · Precios por definir</p></div></div>
+    <section class="panel"><h2>Uso del catálogo</h2>
+      <div class="bar"><span>Prendas</span><div class="track"><div class="fill ${used > .85 ? "alt" : ""}" style="width:${Math.min(100, used * 100)}%"></div></div><b>${gs.length} / ${plan.garments}</b></div>
+    </section>
     <section class="panel"><h2>Cambiar de plan</h2>${plansGrid(false)}
       <form class="row" id="pf"><div class="pills">${Object.values(PLANS).map(p => `<label class="pill"><input type="radio" name="plan" value="${p.id}" ${p.id === shop.plan ? "checked" : ""}>${p.name}</label>`).join("")}</div>
       <button class="btn btn-primary" type="submit">Guardar plan</button></form>
-      <p class="hint" style="color:var(--muted);font-size:14px">En esta demo el cambio es inmediato y no se cobra. En la versión con pagos se cobra con Wompi (tarjeta, Nequi o PSE) y se emite factura electrónica.</p></section>`);
+      <p class="hint" style="color:var(--muted);font-size:14px">El cambio se aplica de inmediato a esta tienda en tu navegador.</p></section>`);
   $("#pf", main).onsubmit = async e => { e.preventDefault(); shop.plan = new FormData(e.target).get("plan"); await db.saveShop(shop); toast("Plan actualizado a " + PLANS[shop.plan].name); route(); };
 }
 

@@ -9,5 +9,6 @@ El primer commit conserva `LICENSE`, `netlify.toml` y el árbol `web/probador` d
 | `models/pose_landmarker_lite.task` | [Pose Landmarker Lite](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker), float16, revisión 1. Coincide con el [archivo de Google](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task). SHA-256 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`. |
 | Tipografías Inter y Unbounded | Se consultan en Google Fonts al cargar la página. |
 | `playwright-core` | Herramienta de pruebas de desarrollo, fijada en `package-lock.json`. [Apache 2.0](licenses/Apache-2.0.txt). |
+| `@electric-sql/pglite` | PostgreSQL temporal para pruebas del catálogo. Solo desarrollo. [Apache 2.0](licenses/Apache-2.0.txt). |
 
 El motor intenta cargar recursos de jsDelivr y Google Storage y tiene copias locales de respaldo. Al actualizar el motor hay que conservar juntas las versiones de la librería, los binarios y los cargadores, revisar las condiciones de los modelos y cambiar la versión de caché de recursos pesados en `sw.js`. No se incluyen pesos de entrenamiento del futuro espejo 4K.

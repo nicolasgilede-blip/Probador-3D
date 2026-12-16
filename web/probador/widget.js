@@ -4,7 +4,7 @@
 (function () {
   var s = document.currentScript || document.querySelector("script[data-tienda]");
   if (!s) return;
-  var slug = s.getAttribute("data-tienda"), base = s.src.replace(/widget\.js.*$/, "");
+  var slug = s.getAttribute("data-tienda"), base = new URL(".", s.src).href;
   var color = s.getAttribute("data-color") || "#F08A12";
   var btn = document.createElement("button");
   btn.type = "button"; btn.textContent = s.getAttribute("data-texto") || "Pruébatelo";
@@ -15,8 +15,12 @@
     wrap = document.createElement("div");
     wrap.setAttribute("style", "position:fixed;inset:0;z-index:2147483001;background:rgba(5,15,19,.6);display:flex;align-items:center;justify-content:center;padding:12px");
     var f = document.createElement("iframe");
+    // El origen propio es necesario para cámara e IndexedDB. La compra abre otra pestaña.
+    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-downloads allow-popups allow-popups-to-escape-sandbox");
+    f.allow = "camera 'src'";
+    f.referrerPolicy = "no-referrer";
+    f.title = "Probador virtual";
     f.src = base + "#/t/" + encodeURIComponent(slug);
-    f.allow = "camera"; f.title = "Probador virtual";
     f.setAttribute("style", "width:min(480px,100%);height:min(860px,100%);border:0;border-radius:18px;background:#050F13");
     var x = document.createElement("button");
     x.type = "button"; x.textContent = "Cerrar"; x.setAttribute("aria-label", "Cerrar probador");
